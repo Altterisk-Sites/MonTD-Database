@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPlayer } from '@altterisk/game-hub/audio';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Breadcrumbs, EmptyState, InfoBox, LoadState, MetaChip, MetaChips, PageHeader, Panel, TabPanel, UnitNeighbors, UrlTabs, routerLinks,
+  Breadcrumbs, EmptyState, VoiceLineList, useVolume, InfoBox, LoadState, MetaChip, MetaChips, PageHeader, Panel, TabPanel, UnitNeighbors, UrlTabs, routerLinks,
 } from '@altterisk/game-hub';
 import { sentence } from '@altterisk/game-hub/meta';
 import { displayName, img, jobIcon, seriesOf, useCharacters, useNames, useTalents } from '../data';
@@ -183,18 +184,7 @@ export default function CharacterDetail() {
                     </ul>
                   </Panel>
                 )}
-                {!!c.voices?.length && (
-                  <Panel title="Voice">
-                    <ul className="montd-voices">
-                      {c.voices.map((v) => (
-                        <li key={v}>
-                          <span className="montd-voices__name">{v}</span>
-                          <audio controls preload="none" src={img.voice(v)} />
-                        </li>
-                      ))}
-                    </ul>
-                  </Panel>
-                )}
+                {!!c.voices?.length && <VoicePanel voices={c.voices} />}
                 {!spine.length && !c.outfits?.length && !c.voices?.length && (
                   <EmptyState title="No art yet" hint="Battle sprites, story art and voices appear once the game has downloaded them." />
                 )}
@@ -227,5 +217,23 @@ export default function CharacterDetail() {
         />
       </div>
     </>
+  );
+}
+
+/** The character's voice lines: one plays at a time, at the Voice volume from Settings. */
+function VoicePanel({ voices }: { voices: string[] }) {
+  const volume = useVolume('voice');
+  const player = useMemo(() => createPlayer({ volume }), [volume]);
+  const playing = player.useNowPlaying();
+  useEffect(() => () => player.stop(), [player]);
+  return (
+    <Panel title="Voice" note={`${voices.length} lines. The volume follows Settings → Sound.`}>
+      <VoiceLineList
+        items={voices.map((v) => ({ id: v, tag: `Line ${Number(v.split('_')[1])}` }))}
+        playing={playing}
+        onPlay={(id) => { void player.play(id, async () => img.voice(id)); }}
+        onStop={player.stop}
+      />
+    </Panel>
   );
 }

@@ -49,8 +49,8 @@ export default function App() {
       search={{ load: () => searchEntries(NAV.map(([href, label]) => [href, label])), navigate, suggest: charQuerySuggest }}
       renderLink={renderLink}
       settings={{
-        panel: { ids: true, version: VERSION },
-        feedback: FEEDBACK_URL ? { endpoint: FEEDBACK_URL, site: 'montd' } : undefined,
+        panel: { ids: true, sound: true, version: VERSION },
+        feedback: FEEDBACK_URL ? { endpoint: FEEDBACK_URL, site: 'montd', version: VERSION } : undefined,
       }}
       resetKey={pathname}
       displayFont

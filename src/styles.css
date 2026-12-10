@@ -144,10 +144,6 @@
 .montd-outfits__none { background: var(--hub-surface-raised); }
 .montd-outfits__item p { margin: 4px 0 0; color: var(--hub-text-muted); font-size: 0.9rem; white-space: pre-line; }
 
-.montd-voices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.montd-voices li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.montd-voices__name { min-width: 90px; color: var(--hub-text-muted); font-family: var(--hub-font-mono); }
-.montd-voices audio { max-width: 100%; }
 
 /* ---- Spine viewer backdrops */
 
