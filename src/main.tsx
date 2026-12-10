@@ -1,0 +1,59 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import App from './App';
+import Home from './pages/Home';
+import Characters from './pages/Characters';
+import CharacterDetail from './pages/CharacterDetail';
+import Equipment from './pages/Equipment';
+import Gallery from './pages/Gallery';
+import SubSkills from './pages/SubSkills';
+import Charms from './pages/Charms';
+import Stages from './pages/Stages';
+import StageDetail from './pages/StageDetail';
+import Beasts from './pages/Beasts';
+import BeastDetail from './pages/BeastDetail';
+import Exchange from './pages/Exchange';
+import Events from './pages/Events';
+import Enemies from './pages/Enemies';
+import Gachas from './pages/Gachas';
+import Source from './pages/Source';
+import Missions from './pages/Missions';
+import Buffs from './pages/Buffs';
+import NotFound from './pages/NotFound';
+import '@altterisk/game-hub/hub.css';
+import '@altterisk/game-hub/fonts.css';
+import '@altterisk/game-hub/base.css';
+import '@altterisk/game-hub/ui.css';
+import '@altterisk/game-hub/components.css';
+import './styles.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<App />}>
+          <Route index element={<Home />} />
+          <Route path="characters" element={<Characters />} />
+          <Route path="characters/:id" element={<CharacterDetail />} />
+          <Route path="equipment" element={<Equipment />} />
+          <Route path="subskills" element={<SubSkills />} />
+          <Route path="charms" element={<Charms />} />
+          <Route path="stages" element={<Stages />} />
+          <Route path="stages/:id" element={<StageDetail />} />
+          <Route path="beasts" element={<Beasts />} />
+          <Route path="beasts/:id" element={<BeastDetail />} />
+          <Route path="exchange" element={<Exchange />} />
+          <Route path="events" element={<Events />} />
+          <Route path="enemies" element={<Enemies />} />
+          <Route path="gachas" element={<Gachas />} />
+          <Route path="missions" element={<Missions />} />
+          <Route path="buffs" element={<Buffs />} />
+          <Route path="get/:kind/:key" element={<Source />} />
+          <Route path="gallery" element={<Gallery />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  </React.StrictMode>,
+);

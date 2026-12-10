@@ -1,0 +1,383 @@
+import { createJsonLoader, useJson } from '@altterisk/game-hub/data';
+import type { GameId, UnitTier } from '@altterisk/game-hub';
+import type { Talents } from './talentText';
+import type { EffectNames } from './effects';
+
+/** The hub's game id for the shell. Monster Musume TD has no entry of its own in game-hub yet, so the site borrows
+ *  an existing one (its accent and footer); change it here once the game is added there. */
+export const HUB_GAME: GameId = 'oshiro';
+
+export const SITE_NAME = 'Monmusu TD Database';
+
+export interface Outfit {
+  skin: number;
+  /** The icon/character ID this outfit is published under. */
+  resource: number;
+  name: string;
+  text: string;
+}
+
+/** One level of a character's exclusive equipment (unique_weapon_data). */
+export interface UniqueLevel {
+  level: number;
+  name: string;
+  gold: number;
+  bonus: Partial<Record<'life' | 'power' | 'defense' | 'magic_resist' | 'range' | 'attack_speed' | 'attack_interval', number>>;
+  /** ability id in talents.json */
+  ability?: number;
+  recipe: { item: string; count: number }[];
+}
+
+export interface Character {
+  id: number;
+  skins: number[];
+  first: string;
+  battle?: string;
+  poses?: string[];
+  voices?: string[];
+  /** Master data (unit card); absent when no card points at this ID. */
+  card?: number;
+  name?: string;
+  title?: string;
+  kana?: string;
+  rarity?: string;
+  element?: number;
+  /** starting class (job id; weapon = class / 10, rank = class % 10) */
+  class?: number;
+  weapon?: number;
+  tribe?: string;
+  traits?: string[];
+  /** deploy cost: card cost + class cost */
+  cost?: number;
+  cardCost?: number;
+  /** card stat rates in % of the class's range */
+  stats?: { life: number; power: number; defense: number; magicDefense: number };
+  subSkillSlots?: number;
+  /** EX skills: ids in talents.json */
+  skills?: { id: number; slot: string }[];
+  /** ability ids in talents.json */
+  abilities?: { id: number; from: 'tribe' | 'class' }[];
+  awakening?: number[];
+  unique?: UniqueLevel[];
+  outfits?: Outfit[];
+  /** other cards of the same character (their icon IDs) */
+  versions?: number[];
+  /** Set when this ID is an outfit of the card's character, not its default look. */
+  outfit?: string;
+  /** the default-look ID of the character this outfit belongs to */
+  base?: number;
+  /** English: name romanised from its kana, title / species / traits translated */
+  nameEn?: string;
+  titleEn?: string;
+  tribeEn?: string;
+  traitsEn?: string[];
+  /** the species ability's upgrade once all five awakenings are done */
+  awakeBonus?: string;
+}
+
+export interface ClassInfo {
+  name: string;
+  life: [number, number];
+  power: [number, number];
+  defense: [number, number];
+  magicDefense: [number, number];
+  cost: number;
+  block: number;
+  range: number;
+  interval: number;
+  ability?: number;
+  /** English class name */
+  en?: string;
+  /** main class group, shared by all chains of one base class */
+  system?: number;
+  /** charge skill (ACT gauge), id in talents.classActions */
+  classAction?: number;
+  /** equipment needed for this class's class change (equipment ids) */
+  equipment: number[];
+}
+
+/** Lookup names from the master data (Japanese, as the game holds them). */
+export interface Names {
+  rarity: Record<string, string>;
+  rarityMaxLevel: Record<string, number>;
+  subRarity: Record<string, string>;
+  /** extra level cap per class rank (index = number of class changes) */
+  rankMaxLevel: number[];
+  /** gold per class change, by rarity then change number */
+  upgradeCost: Record<string, Record<string, number>>;
+  element: Record<string, string>;
+  class: Record<string, ClassInfo>;
+  /** weapon subclass -> its class chain (job ids, rank order) */
+  chains: Record<string, number[]>;
+  weapon: Record<string, { name: string; en?: string; icon: number }>;
+  elementEn: Record<string, string>;
+  /** items that level exclusive equipment past 1, with the points each gives */
+  reinforce: { item: string; rate: number }[];
+  equipment: Record<string, { name: string; text: string; rarity: string; maxLevel: number; stats: Record<string, [number, number]> }>;
+  unique: Record<string, string>;
+  /** item id (item.material.X) -> display name */
+  items: Record<string, string>;
+}
+
+export interface SubSkill {
+  id: number;
+  rarity: string;
+  kana: string;
+  category: number;
+  ultimate: number;
+  recipe?: number[];
+  sources?: string[];
+}
+
+/** Rarity order, lowest first (the game's idName values). */
+export const RARITIES = ['R', 'HR', 'SR', 'SSR'];
+
+/** Tile frame and glow per rarity: game data colours, kept beside the data (DESIGN.md "Tokens"). */
+export const RARITY_TIER: Record<string, UnitTier> = {
+  R: { frame: '#8a9099', glow: 'rgba(138, 144, 153, 0.35)', strength: 0.15 },
+  HR: { frame: '#4f9be0', glow: 'rgba(79, 155, 224, 0.4)', strength: 0.25 },
+  SR: { frame: '#b06ee8', glow: 'rgba(176, 110, 232, 0.45)', strength: 0.35 },
+  SSR: { frame: 'linear-gradient(135deg, #f7d774, #e7a23a 50%, #fff1b8)', glow: 'rgba(240, 190, 80, 0.5)', strength: 0.5, shine: true },
+};
+
+/** English name first, then the game's own, then "No. 10006". */
+export const displayName = (c: Character) => c.nameEn ?? c.name ?? `No. ${c.id}`;
+/** The class's English name, falling back to the game's. */
+export const className = (n: Names | undefined, id: number | undefined) => (id != null ? (n?.class[id]?.en ?? n?.class[id]?.name) : undefined);
+
+export interface Items {
+  equipment: number[];
+  unique: number[];
+  jobs: number[];
+  weaponTypes: number[];
+  types: number[];
+}
+
+export interface ArtImage {
+  id: number;
+  w: number;
+  h: number;
+  first: string;
+}
+
+export interface EventArt {
+  id: number;
+  files: string[];
+  first: string;
+}
+
+export interface Art {
+  gallery: ArtImage[];
+  announce: ArtImage[];
+  events: EventArt[];
+}
+
+export interface Meta {
+  built: string;
+  counts: Record<string, number>;
+}
+
+export const loader = createJsonLoader({ urls: (name) => [`/data/${name}.json`] });
+
+export const useCharacters = () => useJson<Character[]>(loader, 'characters');
+export const useItems = () => useJson<Items>(loader, 'items');
+export const useArt = () => useJson<Art>(loader, 'art');
+export const useMeta = () => useJson<Meta>(loader, 'meta');
+export const useNames = () => useJson<Names>(loader, 'names');
+export const useTalents = () => useJson<Talents>(loader, 'talents');
+export const useSubSkills = () => useJson<SubSkill[]>(loader, 'subskills');
+
+/** Charms: the kinds (one per rarity) and the stat lines a charm can roll (values rolled per charm by the server). */
+export interface Charms {
+  charms: { id: number; name: string; icon: number; rarity: string; rarityName: string; rarityEn: string }[];
+  lines: { id: number; name: string; talent: number; text: string; search: string; param: number; maxParam: number }[];
+}
+export const useCharms = () => useJson<Charms>(loader, 'charms');
+export const useEffectNames = () => useJson<EffectNames>(loader, 'effectnames');
+
+export const img = {
+  char: (id: number, skin = 0, small = false) => `/img/char/${id}_${skin}${small ? '_s' : ''}.webp`,
+  uw: (id: number) => `/img/uw/${id}.webp`,
+  eq: (id: number) => `/img/eq/${id}.webp`,
+  job: (id: number) => `/img/job/${id}.webp`,
+  weaponType: (id: number) => `/img/weapontype/${id}.webp`,
+  charm: (id: number) => `/img/charm/${id}.webp`,
+  type: (id: number) => `/img/type/${id}.webp`,
+  gallery: (id: number) => `/img/gallery/${id}.webp`,
+  announce: (id: number) => `/img/announce/${id}.webp`,
+  event: (id: number, file: string) => `/img/event/${id}/${file}.webp`,
+  voice: (name: string) => `/voice/${name}.wav`,
+};
+
+/** A class's icon. The game draws one icon per main class; the newest chains ship none of their own, so every job
+ *  uses the icon of the first chain in its main class, at the same rank. */
+export function jobIcon(job: number, names: Names | undefined): string {
+  const system = names?.class[job]?.system;
+  if (system == null || !names) return img.job(job);
+  const first = Object.keys(names.chains).map(Number).sort((a, b) => a - b)
+    .find((key) => names.class[names.chains[key][0]]?.system === system);
+  return img.job(first != null ? first * 10 + (job % 10) : job);
+}
+
+/** ID series: the first digit of a character ID groups them in the game's own numbering. */
+export const seriesOf = (id: number) => `${String(id)[0]}xxxx`;
+
+/** The first-seen date that counts as new: the newest date in the list, unless every entry shares the first
+ *  import's date (then nothing is new). */
+export function newDate(items: readonly { first: string }[]): string {
+  const dates = items.map((x) => x.first).filter(Boolean).sort();
+  return dates.length && dates[dates.length - 1] > dates[0] ? dates[dates.length - 1] : '';
+}
+
+// ---- stages, enemies, Divine Beasts, exchange (build_more.py)
+
+/** [kind, key, count, probability %?]: kind is the game's wallet category (equip, item, point, event, unit ...). */
+export type Reward = [string, string, number, number?];
+
+export interface Stage {
+  id: number;
+  name: string;
+  /** eQuestCategory */
+  cat: number;
+  chapter: number;
+  cost: number;
+  count: number;
+  stamina: number;
+  life: number;
+  lv: number;
+  exp: number;
+  uexp: number;
+  gold: number;
+  /** enemy strength % */
+  rev: number;
+  open?: string;
+  close?: string;
+  need?: number;
+  first?: Reward[];
+  high?: Reward[];
+  clear?: Reward[];
+  drop?: Reward[];
+  /** [enemy id, how many spawn, boss flag] */
+  enemies?: [number, number, number][];
+  sub?: string;
+  text?: string;
+}
+
+export interface Enemy {
+  name: string;
+  nick: string;
+  element: number;
+  life: number;
+  power: number;
+  defense: number;
+  mdef: number;
+  range: number;
+  speed: number;
+  tribe: string;
+  icon: number;
+  abilities: number[];
+  resist: Record<string, number>;
+  cost: number;
+  /** stages it appears in (first 40) */
+  stages?: number[];
+}
+
+export interface ShopItem {
+  id: number;
+  name: string;
+  price: number;
+  pay: [string, string];
+  limit?: number;
+  reset?: string;
+  items?: Reward[];
+  start?: string;
+  end?: string;
+}
+
+export interface Shop {
+  id: number;
+  name: string;
+  group: number;
+  currency: [string, string] | null;
+  start?: string;
+  end?: string;
+  items: ShopItem[];
+}
+
+export interface Beast {
+  id: number;
+  name: string;
+  nameEn?: string;
+  title: string;
+  titleEn?: string;
+  kana: string;
+  element: number;
+  icon: number;
+  life: number;
+  power: number;
+  skills: number[];
+  abilities: number[];
+  summon: Partial<Record<'time' | 'stock' | 'standby' | 'interval' | 'recoverCost', number>>;
+  text: string;
+  /** Spine files (battle sprite, story poses) */
+  art: string[];
+  passiveRecipe: RecipeLevel[];
+  skillRecipe: RecipeLevel[];
+}
+
+export type RecipeLevel = { level: number; items: [string, number][] };
+
+export interface BeastBuff { min: number; max: number; ability?: number }
+
+export const useStages = () => useJson<Stage[]>(loader, 'stages');
+export const useEnemies = () => useJson<Record<string, Enemy>>(loader, 'enemies');
+export const useShops = () => useJson<Shop[]>(loader, 'shops');
+export const useBeasts = () => useJson<{ beasts: Beast[]; levelBuffs: BeastBuff[]; countBuffs: BeastBuff[] }>(loader, 'beasts');
+/** "<kind>:<key>" -> [name, icon url | null] */
+export const useWallets = () => useJson<Record<string, [string, string | null]>>(loader, 'wallets');
+
+/** The game's quest categories (eQuestCategory). */
+export const STAGE_CATEGORY: Record<number, string> = {
+  1: 'Main story', 2: 'Main story (hard)', 3: 'Daily', 4: 'Event', 5: 'Boss challenge', 6: 'Dungeon',
+  7: 'Premium dungeon', 8: 'Special challenge', 9: 'Dungeon attack', 10: 'Sugoroku', 11: 'Secret', 12: 'Temple tower',
+};
+
+export interface GameEvent {
+  id: number;
+  name: string;
+  type: number;
+  /** banner art folder (img.event) */
+  banner?: number;
+  open?: string;
+  close?: string;
+  stages?: number[];
+  /** exchange shop id */
+  shop?: number;
+}
+export const useEvents = () => useJson<GameEvent[]>(loader, 'events');
+
+export interface Gacha {
+  id: string;
+  title: string;
+  start?: string;
+  end?: string;
+  type?: string;
+  cost?: [string, string, number];
+  draw?: number;
+  limit?: number;
+  steps?: number;
+  /** featured characters (icon ids) */
+  pickup?: number[];
+  units?: number[];
+  text?: string;
+}
+export const useGachas = () => useJson<Gacha[]>(loader, 'gachas');
+/** "<kind>:<key>" -> [[stage or shop id, 'first' | 'clear' | 'drop' | 'high' | 'shop', chance %]] */
+export const useSources = () => useJson<Record<string, [number, string, number][]>>(loader, 'sources');
+
+/** [id, type (eMissionType), text, start, end, rewards, event id (0 = none)] */
+export type Mission = [number, number, string, string, string, Reward[], number];
+export const useMissions = () => useJson<Mission[]>(loader, 'missions');
+export const MISSION_TYPE: Record<number, string> = {
+  1: 'Normal', 2: 'Daily', 3: 'Weekly', 4: 'Event', 5: 'Beginner panel', 6: 'Total login', 7: 'Start dash',
+};

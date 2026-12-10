@@ -1,0 +1,249 @@
+/* Monmusu TD Database: only what is about this site's own content. Hub tokens for every colour, radius and font;
+   spacing on a 4 / 8 / 12 / 16 / 24 scale. */
+
+:root {
+  --montd-checker-a: #262a35;
+  --montd-checker-b: #1c1f28;
+  /* sub skill categories (game data colours: attack / defense / support, and the one-per-team ultimate) */
+  --montd-sub-attack: #e0645a;
+  --montd-sub-defense: #5a9be0;
+  --montd-sub-support: #4fbf7f;
+  --montd-sub-ultimate: #e2b34a;
+}
+
+/* ---- page frame */
+
+.montd-logo { font-family: var(--hub-font-display); font-weight: var(--hub-font-display-weight, 700); }
+.montd-page-title { font-family: var(--hub-font-display); font-size: 1.75rem; margin: 8px 0 16px; }
+.montd-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.montd-built { color: var(--hub-text-subtle); font-size: 0.85rem; margin-top: 24px; }
+.montd-home-units { margin-bottom: 24px; }
+
+/* ---- small shared pieces */
+
+.montd-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.montd-stack > * { min-width: 0; }
+.montd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.montd-muted { color: var(--hub-text-muted); }
+.montd-note { margin: 0 0 16px; color: var(--hub-text-muted); font-size: 0.9rem; line-height: 1.6; }
+.montd-ml { margin-left: 8px; }
+.montd-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--hub-border-strong);
+  border-radius: var(--hub-radius-sm); color: var(--hub-text-subtle); font-size: 0.75rem; font-weight: 500; vertical-align: middle;
+}
+.montd-field { display: grid; gap: 6px; }
+.montd-field__label { color: var(--hub-text-muted); font-size: 0.85rem; }
+.montd-sort { min-height: 36px; }
+
+/* icons beside a label (element, class, weapon, enemy, wallet) */
+.montd-chip-icon { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
+.montd-inline-icon { display: inline-flex; align-items: center; gap: 8px; }
+.montd-inline-icon img { width: 24px; height: 24px; object-fit: contain; border-radius: var(--hub-radius-sm); flex: none; }
+.montd-icon-art { object-fit: contain; padding: 8px; }
+.montd-wallet-none { display: inline-block; width: 24px; height: 24px; border-radius: var(--hub-radius-sm); background: var(--hub-surface-raised); }
+/* the hub sizes every img in a tile's art box to fill it; the element badge stays an icon */
+.montd-class-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--hub-text-muted); }
+.montd-class-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.montd-class-meta img { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.hub-unit-tile__art .montd-tile-icon { width: 16px; height: 16px; object-fit: contain; display: block; }
+
+/* the first cell of a table row names the row (hub tables style th as column headers only) */
+.montd-cell-name { color: var(--hub-text); font-size: 14px; font-weight: 600; }
+.montd-cell-name .montd-muted, .montd-cell-name .hub-id { font-weight: 400; font-size: 12px; }
+/* cells that hold prose: wrap, and keep room for it (hub table cells do not wrap) */
+.montd-cell-wide { white-space: normal; min-width: 280px; line-height: 1.6; }
+
+/* ---- detail pages: content left, facts right; facts under the header on phones */
+
+.montd-detail { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; margin-top: 16px; }
+.montd-detail__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+/* grid items (tab panels) default to min-width: auto and would grow to their widest content */
+.montd-detail__main > * { min-width: 0; }
+@media (max-width: 62em) {
+  .montd-detail { grid-template-columns: minmax(0, 1fr); }
+  .montd-detail__side { order: -1; }
+}
+
+/* ---- game texts: values filled in, awakening-only parts marked */
+
+.montd-ttext { white-space: pre-line; }
+.montd-ttext__value { color: var(--hub-accent); font-weight: 600; }
+.montd-ttext__awake { color: var(--hub-warning); }
+
+.montd-texts { margin: 0; display: grid; gap: 16px; }
+.montd-texts__item dt { display: flex; flex-wrap: wrap; align-items: center; font-weight: 600; }
+.montd-texts__item dd { margin: 4px 0 0; color: var(--hub-text-muted); line-height: 1.6; white-space: pre-line; }
+
+/* effect lines under a text */
+.montd-fx { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; white-space: normal; }
+/* the bullet keeps its own column, so a long line wraps under its text instead of leaving the bullet alone */
+.montd-fx li { display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 0.85rem; }
+.montd-fx li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--hub-accent); transform: translateY(-2px); }
+.montd-fx__body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.montd-fx__text { color: var(--hub-text); font-weight: 500; }
+.montd-fx__who { color: var(--hub-info); }
+.montd-fx__when { color: var(--hub-text-subtle); }
+
+/* ---- skills */
+
+.montd-skills { display: grid; gap: 16px; }
+.montd-skill { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--hub-border); }
+.montd-skill:last-child { border-bottom: 0; padding-bottom: 0; }
+.montd-skill__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.montd-skill__note { margin: 0; color: var(--hub-text-subtle); font-size: 0.85rem; }
+.montd-skill__text { margin: 0; color: var(--hub-text-muted); line-height: 1.7; }
+.montd-skill__facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.montd-skill__facts div { display: flex; gap: 8px; }
+.montd-skill__facts dt { color: var(--hub-text-subtle); }
+.montd-skill__facts dd { margin: 0; font-weight: 600; }
+.montd-skill__oc { display: grid; gap: 8px; margin-left: 12px; padding-left: 12px; border-left: 2px solid var(--hub-accent-line); }
+
+/* ---- stat calculator */
+
+.montd-calc { display: grid; gap: 24px; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
+.montd-calc__dials { display: grid; gap: 16px; min-width: 0; }
+/* the dial column is narrow: labels sit above their slider, so a longer label never squeezes the slider away */
+.montd-calc__dials .hub-level { grid-template-columns: minmax(0, 1fr) 72px; margin: 0; }
+.montd-calc__dials .hub-level__label { grid-column: 1 / -1; white-space: normal; }
+.montd-calc__dials select { width: 100%; min-width: 0; }
+@media (max-width: 48em) { .montd-calc { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- materials (crafting, levelling) */
+
+.montd-mats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; white-space: normal; }
+.montd-mats li { display: inline-flex; align-items: center; gap: 8px; }
+.montd-mats__count { color: var(--hub-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.montd-awake { margin: 8px 0 0; color: var(--hub-warning); font-size: 0.85rem; }
+
+/* ---- class change, exclusive equipment, versions, outfits, voices */
+
+.montd-equips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.montd-equips img { width: 32px; height: 32px; object-fit: contain; }
+
+.montd-uw { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; align-items: start; }
+.montd-uw__icon { width: 72px; height: 72px; object-fit: contain; }
+.montd-uw__body { display: grid; gap: 12px; }
+
+.montd-versions { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.montd-versions .montd-inline-icon img { width: 36px; height: 36px; }
+
+.montd-outfits { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.montd-outfits__item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: start; }
+.montd-outfits__item img, .montd-outfits__none { width: 64px; height: 64px; border-radius: var(--hub-radius-sm); display: block; }
+.montd-outfits__none { background: var(--hub-surface-raised); }
+.montd-outfits__item p { margin: 4px 0 0; color: var(--hub-text-muted); font-size: 0.9rem; white-space: pre-line; }
+
+.montd-voices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.montd-voices li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.montd-voices__name { min-width: 90px; color: var(--hub-text-muted); font-family: var(--hub-font-mono); }
+.montd-voices audio { max-width: 100%; }
+
+/* ---- Spine viewer backdrops */
+
+.montd-stage { background: radial-gradient(ellipse at 50% 70%, var(--hub-surface-raised), var(--hub-bg) 75%); }
+.montd-checker {
+  background-color: var(--montd-checker-a);
+  background-image:
+    linear-gradient(45deg, var(--montd-checker-b) 25%, transparent 25%, transparent 75%, var(--montd-checker-b) 75%),
+    linear-gradient(45deg, var(--montd-checker-b) 25%, transparent 25%, transparent 75%, var(--montd-checker-b) 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+/* ---- stages and enemies */
+
+.montd-enemy-strip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.montd-enemy-strip img { width: 28px; height: 28px; border-radius: var(--hub-radius-sm); }
+.montd-enemy-ab { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--hub-border); }
+.montd-enemy-ab:first-child { padding-top: 0; }
+.montd-enemy-ab:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* ---- Divine Beasts, events, gachas */
+
+.montd-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.montd-beasts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); margin-bottom: 16px; }
+
+.montd-events { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.montd-events__banner { display: block; width: 100%; height: auto; margin-bottom: 12px; border-radius: var(--hub-radius-md); }
+.montd-events__stages { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; font-size: 0.9rem; }
+
+.montd-gachas { display: grid; gap: 16px; }
+.montd-gacha__row { display: grid; gap: 8px; margin: 12px 0; }
+.montd-gacha__units { display: flex; flex-wrap: wrap; gap: 4px; }
+.montd-gacha__units img { display: block; width: 40px; height: 40px; border-radius: var(--hub-radius-sm); }
+.montd-gacha__units--big img { width: 56px; height: 56px; }
+.montd-gacha__all { margin-top: 8px; }
+.montd-gacha__all summary { min-height: 32px; color: var(--hub-text-muted); cursor: pointer; }
+
+/* ---- exchange: shop list beside the open shop */
+
+.montd-shop { display: grid; gap: 16px; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); align-items: start; }
+.montd-shop__list { display: grid; gap: 2px; max-height: 75vh; overflow: auto; padding-right: 4px; }
+.montd-shop__tab {
+  min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--hub-radius-sm);
+  background: none; color: var(--hub-text-muted); font: inherit; text-align: left; cursor: pointer;
+}
+.montd-shop__tab:hover { background: var(--hub-surface-hover); color: var(--hub-text); }
+.montd-shop__tab.is-active { border-color: var(--hub-accent-line); background: var(--hub-accent-soft); color: var(--hub-text); }
+@media (max-width: 62em) {
+  .montd-shop { grid-template-columns: minmax(0, 1fr); }
+  .montd-shop__list { max-height: 40vh; }
+}
+
+/* ---- buffs */
+
+.montd-more { margin-top: 12px; }
+
+/* ---- where to get */
+
+.montd-get-art img, .montd-get-art .montd-wallet-none { width: 96px; height: 96px; object-fit: contain; }
+
+/* ---- gallery grid: landscape art spans two columns */
+
+.montd-gallery { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-flow: dense; margin: 12px 0; }
+.montd-gallery__item {
+  display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--hub-border); border-radius: var(--hub-radius-md);
+  background: var(--hub-surface); color: var(--hub-text-muted); font: inherit; text-align: left; cursor: zoom-in;
+}
+.montd-gallery__item:hover, .montd-gallery__item:focus-visible { border-color: var(--hub-accent-line); }
+.montd-gallery__item img { width: 100%; height: 180px; object-fit: contain; border-radius: var(--hub-radius-sm); }
+.montd-gallery__item--wide { grid-column: span 2; }
+.montd-gallery__label { font-size: 0.8rem; }
+@media (max-width: 30em) {
+  .montd-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .montd-gallery__item img { height: 140px; }
+}
+
+/* ---- card grid (event missions): banner on top, name and period under it */
+
+.montd-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-top: 16px; }
+.montd-card {
+  display: grid; padding: 0; overflow: hidden; border: 1px solid var(--hub-border); border-radius: var(--hub-radius-lg);
+  background: var(--hub-surface); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.montd-card:hover, .montd-card:focus-visible { border-color: var(--hub-accent-line); background: var(--hub-surface-hover); }
+.montd-card__art { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; background: var(--hub-surface-raised); }
+.montd-card__body { display: grid; gap: 4px; padding: 12px 14px; }
+.montd-card__title { font-weight: 600; color: var(--hub-text); }
+
+/* ---- sub skills: category colour on the row's edge, a badge, and a dot in the filter chips */
+.montd-subrow > td:first-child { box-shadow: inset 3px 0 0 var(--montd-subcat-colour, transparent); }
+.montd-subrow--attack { --montd-subcat-colour: var(--montd-sub-attack); }
+.montd-subrow--defense { --montd-subcat-colour: var(--montd-sub-defense); }
+.montd-subrow--support { --montd-subcat-colour: var(--montd-sub-support); }
+.montd-subcat-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.montd-subcat { display: inline-block; padding: 2px 8px; border-radius: var(--hub-radius-sm); font-size: 12px; font-weight: 600;
+  color: var(--montd-subcat-colour); background: color-mix(in srgb, var(--montd-subcat-colour) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--montd-subcat-colour) 40%, transparent); white-space: nowrap; }
+.montd-subcat--attack, .montd-subcat-dot--attack { --montd-subcat-colour: var(--montd-sub-attack); }
+.montd-subcat--defense, .montd-subcat-dot--defense { --montd-subcat-colour: var(--montd-sub-defense); }
+.montd-subcat--support, .montd-subcat-dot--support { --montd-subcat-colour: var(--montd-sub-support); }
+.montd-subcat--ultimate, .montd-subcat-dot--ultimate { --montd-subcat-colour: var(--montd-sub-ultimate); }
+.montd-subcat-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle;
+  background: var(--montd-subcat-colour); }
+
+/* ---- charms */
+.montd-charms { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.montd-charm { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px;
+  border: 1px solid var(--hub-border); border-radius: var(--hub-radius-md); background: var(--hub-surface-raised); }
+.montd-charm img { width: 64px; height: 64px; object-fit: contain; }

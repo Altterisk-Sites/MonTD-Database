@@ -1,0 +1,469 @@
+// Structured effect lines for skills and abilities, from each talent's type, values, timing, range and conditions.
+// Talent types: ids <= 500 are stat buffs, 501..1000 status effects, 1001+ actions.
+// What each value means was matched against the game's own texts
+// (every sample agrees): times count 30 ticks a second, hit types are 1 physical / 2 magic / 3 piercing.
+import { skillRates, talentValue, type SkillDef, type TalentParams } from './talentText';
+
+/** Effects defined in their own table (special statuses, buff fields, curses): the same shape skills use. */
+export interface NestedFx {
+  name?: string;
+  text?: string;
+  duration?: number;
+  talents: TalentParams;
+  fx: Fx[];
+}
+
+export interface EffectNames {
+  buff: Record<string, string>;
+  action: Record<string, string>;
+  timing: Record<string, string>;
+  range: Record<string, string>;
+  cond: Record<string, string>;
+  tribe: Record<string, string>;
+  element: Record<string, string>;
+  trait: Record<string, string>;
+  jobSystem: Record<string, string>;
+  elementEn?: Record<string, string>;
+  traitEn?: Record<string, string>;
+  tribeEn?: Record<string, string>;
+  jobSystemEn?: Record<string, string>;
+  /** weather id -> [Japanese, English] */
+  weather?: Record<string, [string, string]>;
+  status?: Record<string, NestedFx>;
+  field?: Record<string, NestedFx>;
+  curse?: Record<string, NestedFx>;
+  dfield?: Record<string, { activeTime: number; damageDuration: number; damageRate: number; damageFixed: number; hitType: number }>;
+  token?: Record<string, string>;
+  skillName?: Record<string, string>;
+}
+
+/** [talentId, timing, range, triggerData, activeData]; a condition is [type, nums, options, target]. */
+export type Fx = [number, number, number, Cond[], Cond[]];
+export type Cond = [number, number[], string[], number];
+
+export interface EffectLine {
+  text: string;
+  when?: string;
+  who?: string;
+  /** the effect with its numbers taken out ("Attack +N%"): the same kind of effect from any source */
+  key: string;
+  /** its first number (signed), for ranking */
+  amount: number | null;
+}
+
+const NUM = /[-+]?\d+(?:\.\d+)?/g;
+
+const humanize = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim();
+const lower = (s: string) => humanize(s).toLowerCase();
+
+const STAT: Record<string, string> = {
+  Life: 'Max HP', Power: 'Attack', Defense: 'Defense', MagicResist: 'Magic defense', MoveSpeed: 'Move speed',
+  AttackSpeed: 'Attack speed', AttackInterval: 'Attack interval', AttackRange: 'Range', AttackCount: 'Attack count',
+  BlockNum: 'Block', TargetCount: 'Targets', HealingLimit: 'Healing cap', Hate: 'Aggro', FarHate: 'Ranged aggro',
+  SummonCost: 'Deploy cost', Critical: 'Critical rate', CriticalDamage: 'Critical damage', MoveCost: 'Move cost',
+  Regenerate: 'HP regeneration', SkillFirstWaitRate: 'First skill wait', ReceiveCritical: 'Critical damage taken',
+  AwakeReflect: 'Reflect rate',
+};
+
+/** Ailment names as the buff and condition names spell them. */
+const AILMENT: Record<string, string> = {
+  Stun: 'stun', Poison: 'poison', Burn: 'burn', Frozen: 'freeze', Darkness: 'darkness', Curse: 'curse',
+  Petrifaction: 'petrification', SpiderNet: 'spider web', BlowOff: 'blow-away', KnockBack: 'knock-back',
+  Scratch: 'scratch', Launch: 'launch', Flinch: 'flinch', Tentacle: 'tentacle', Bind: 'bind',
+  AttackSpeed: 'attack speed down', AttackInterval: 'attack interval up',
+};
+const ailment = (s: string) => AILMENT[s] ?? lower(s);
+
+/** Buff names outside the Stat+Rate/Actual/Fixed pattern. */
+const SPECIAL_BUFF: [RegExp, (m: RegExpExecArray, v: number) => string | null][] = [
+  [/^(\w+?)MaxPlus$/, (m, v) => `${STAT[m[1]] ?? humanize(m[1])} cap +${v}%`],
+  [/^(\w+?)MaxMinus$/, (m, v) => `${STAT[m[1]] ?? humanize(m[1])} cap -${v}%`],
+  [/^(\w+?)DamageResistance(?:Actual|Rate)?(Plus|Minus)?$/, (m, v) => `${cap(ailment(m[1]))} damage ${m[2] === 'Minus' ? '+' : '-'}${v}%`],
+  [/^(\w+?)TerminalResistance(?:Actual|Rate)?(Plus|Minus)?$/, (m, v) => `${cap(ailment(m[1]))} duration resistance ${m[2] === 'Minus' ? '-' : '+'}${v}`],
+  [/^(\w+?)Resistance(?:Actual|Rate)?(Plus|Minus)?$/, (m, v) => `${cap(ailment(m[1]))} resistance ${m[2] === 'Minus' ? '-' : '+'}${v}`],
+  [/^(Stun|Poison|Burn|Frozen|Darkness|Curse|Petrifaction|SpiderNet|BlowOff|KnockBack|Scratch|Launch|Flinch|Tentacle)Rate(Plus|Minus)$/,
+    (m, v) => `${cap(ailment(m[1]))} chance ${m[2] === 'Minus' ? '-' : '+'}${v}%`],
+  [/^AdditionalSummonType/, () => 'Can be deployed on more tile types'],
+  [/^NeedBlockFixed$/, (_m, v) => `Takes ${v} block slots`],
+];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Talents that only drive animation, effects or internal wiring. */
+const HIDDEN_BUFF = /^(Missile|TargetType|SortConfig|HitType|Motion|DrawSize)/;
+const HIDDEN_ACTION = new Set([
+  'PlayCharacterEffect', 'SetCharacterSpecialAction', 'ChangeAttackMotion', 'OpenEntryGroup', 'PlayAttack',
+  'AddPlayAuraEffect', 'PlayAuraEffect', 'ResetExistenceTime', 'SummonSlave', 'None', 'AddTalent',
+  // counters, scoring, motions and lotteries: internal wiring of other effects
+  'SpecialRange', 'PlusEnemyGeneralCounter', 'MinusEnemyGeneralCounter', 'PlusPrivateGeneralCounter',
+  'MinusPrivateGeneralCounter', 'ResetEnemyGeneralCounter', 'ResetPrivateGeneralCounter', 'ResetGeneralCounter',
+  'ChangeAttackMotionSkill', 'ChangeWaitMotionSkill', 'ChangeAttackMotionSkillIfAttacking', 'ChangeWaitMotionSkillIfWaiting',
+  'ChangeMoveMotionSkillIfMoving', 'ChangeHP', 'ExternalParam', 'ChangeEnemyScoreMultiplier', 'AddTalentLottery',
+  'ResetAttackCount', 'ChangeBgm', 'PlayEffectByPosition', 'SummonPlayModeChange', 'TempDisablePenetrationAttackStart',
+  'TempDisablePenetrationAttackEnd', 'StartFeverMode', 'SkillTimeExtensionReset',
+]);
+
+const TIMING: Record<string, string> = {
+  Passive: '', EarlyPassive: '', Status: '', Attack: 'On attack', Block: 'When blocking', Organize: 'In formation',
+  PreOrganize: 'In formation', Summon: 'On deploy', Sortie: 'On sortie', Evacuate: 'On retreat', Dead: 'On death',
+  Lost: 'When lost', SkillStart: 'On skill start', SkillFinish: 'On skill end', Critical: 'On critical hit',
+  Heal: 'On heal', ReceivedHeal: 'When healed', BattleStart: 'At battle start', Avoidance: 'On evade',
+  Destroy: 'On defeating an enemy', Revival: 'On revival', OverChargeSkillStart: 'On OC skill start',
+  OverChargeSkillFinish: 'On OC skill end', ClassActionStart: 'On class action', MoveStart: 'On moving',
+  FirstLaunchAttack: 'On first attack', LaunchAttack: 'On attack launch', BackAttack: 'On back attack',
+  // PlayAttack / SpecialAction: carried by an attack another effect triggers, which already says when
+  PlayAttack: '', SpecialAction: '', EntryPoint: 'On reaching a set point', IndomitableFinish: 'On getting back up',
+  Touch: 'When tapped', EvacuateSlaveNoDestroy: 'When a token retreats', AttributeBarrierBossNonBreak: '',
+  AttributeBarrierBossBreak: '',
+};
+
+const RANGE: Record<string, string> = {
+  Owner: 'Self', FriendInRange: 'Allies in range', FriendAll: 'All allies', Guest: 'Target', EnemyInRange: 'Enemies in range',
+  EnemyAll: 'All enemies', OwnerToken: 'Own tokens', TokenInRange: 'Tokens in range', TokenAll: 'All tokens',
+  Facility: 'Facility', FacilityAll: 'All facilities', SamePoint: 'Same tile', All: 'Everyone', InRange: 'Everyone in range',
+  BossInRange: 'Bosses in range', SpecialRange: 'Special range', AlliedFormation: 'Formation',
+};
+
+/** Times in talent values and conditions tick 30 times a second (the game texts agree: 150 = 5 s, 1350 = 45 s). */
+const TICKS = 30;
+const LASTS_FOREVER = 9999999;
+const sec = (ticks: number) => (ticks >= LASTS_FOREVER ? 'until cured' : `${Math.round((ticks / TICKS) * 10) / 10}s`);
+const x100 = (v: number) => `×${Math.round(v) / 100}`;
+const signed = (v: number) => `${v >= 0 ? '+' : ''}${v}`;
+/** damage hit type: 1 physical, 2 magic, 3 piercing (ignores defense) */
+const HIT: Record<number, string> = { 1: 'physical', 2: 'magic', 3: 'piercing' };
+const hit = (t: number | null) => (t && HIT[t] ? ` (${HIT[t]})` : '');
+
+const elementName = (names: EffectNames, id: number | string) => names.elementEn?.[id] ?? names.element[id] ?? String(id);
+
+/** Comparison of a condition: '|n' (or-group) and '&' (and-group) only link conditions. */
+const opOf = (o: string | undefined) => (!o || o.startsWith('|') || o === '&' ? '' : o);
+
+/** SkillTalent / ClassActionTalent / OverChargeSkillTalent: 1 at activation, 2 while active, 3 after it ends. */
+function phase(n: number, what: string): string {
+  if (n === 1) return `on ${what} activation`;
+  if (n === 3) return `after ${what} ends`;
+  return '';
+}
+
+function condText(c: Cond, names: EffectNames): string {
+  const [type, nums, opts] = c;
+  const name = names.cond[type] ?? `#${type}`;
+  const n = nums[0] ?? 0;
+  const op = opOf(opts[0]);
+  const not = op === '!';
+  const yes = (a: string, b: string) => ((n ? !not : not) ? a : b);
+  const list = (f: (t: number) => string) => nums.map(f).join(' / ');
+  const attr = /^AttributeCountInFormation_attr(\d)$/.exec(name);
+  if (attr) return `${op && op !== '!' ? op : ''} ${n} ${elementName(names, attr[1])} units in formation`.trim();
+  const tiles = /^SummonPointAttribute(Count|Percent)_(\w+)$/.exec(name);
+  if (tiles) return `${op} ${n}${tiles[1] === 'Percent' ? '%' : ''} ${tiles[2]} tiles`.trim();
+  switch (name) {
+    case 'SkillTalent': return phase(n, 'skill');
+    case 'ClassActionTalent': return phase(n, 'class action');
+    case 'OverChargeSkillTalent': return phase(n, 'OC skill');
+    case 'HpRate': return `HP ${op && op !== '%' ? op : '='} ${n}%`;
+    case 'ExistenceTime': return op === '%' ? `every ${sec(n)}` : `${op === '<=' || op === '<' ? 'for the first' : 'after'} ${sec(n)}`;
+    case 'WaitTime': return op === '%' ? `every ${sec(n)} while waiting` : `after waiting ${sec(n)}`;
+    case 'SkillTime': return `skill time ${op} ${sec(n)}`;
+    case 'AttackCount': return op === '%' ? `every ${n} attacks` : `attack count ${op || '='} ${n}`;
+    case 'TotalAttackCount': return op === '%' || !op ? `every ${n} attacks in total` : `total attacks ${op} ${n}`;
+    case 'ContinuousAttackCount': return `consecutive attack ${op && op !== '!' ? op : ''} ${n}`.replace(/\s+/g, ' ');
+    case 'DestroyCount': return op === '%' ? `every ${n} enemies defeated` : `enemies defeated ${op || '='} ${n}`;
+    case 'TotalDestroyCount': return `enemies defeated in total ${op || '='} ${n}`;
+    case 'TotalSkillCount': return `skills used ${op || '='} ${n}`;
+    case 'RevivalCount': return `revived ${op || '='} ${n} times`;
+    case 'AttackTargetCount': return `${op || ''} ${n} targets`.trim();
+    case 'AllFriendCount': return `${op || ''} ${n} allies deployed`.trim();
+    case 'InRangeFriendCount': return `${op || ''} ${n} allies in range`.trim();
+    case 'AllEnemyCount': return `${op || ''} ${n} enemies on the field`.trim();
+    case 'InRangeEnemyCount': return `${op || ''} ${n} enemies in range`.trim();
+    case 'NowCost': return `cost ${op || '='} ${n}`;
+    case 'RandomActivation': return `${n}% chance`;
+    case 'IsBlock': return yes('while blocking', 'while not blocking');
+    case 'IsSkillActivated': return yes('during skill', 'outside skill');
+    case 'IsClassActionActivated': return yes('during class action', 'outside class action');
+    case 'IsAwakingCompleted': return yes('when awakened', 'when not awakened');
+    case 'IsPhysicalAttack': return yes('physical attacks', 'non-physical attacks');
+    case 'IsMagicAttack': return yes('magic attacks', 'non-magic attacks');
+    case 'IsHealAttack': return yes('healing', 'not healing');
+    case 'IsMoving': return yes('while moving', 'while not moving');
+    case 'IsFly': return yes('flying', 'not flying');
+    case 'IsGround': return yes('ground', 'not ground');
+    case 'IsBoss': return yes('bosses', 'non-bosses');
+    case 'IsToken': return yes('tokens', 'non-tokens');
+    case 'IsEnemy': return yes('enemies', 'not enemies');
+    case 'IsFriend': return yes('allies', 'not allies');
+    case 'IsBlockedByOwner': return yes('blocked by self', 'not blocked by self');
+    case 'IsAttributeSameAsOwner': return yes('same element as self', 'other elements');
+    case 'IsGeneralBuffDebuff': return `with ${names.status?.[n]?.name ? `「${names.status[n].name}」` : `status #${n}`}`;
+    case 'Limit': return `up to ${n} times`;
+    case 'TotalLimit': return `up to ${n} times in total`;
+    case 'Tribe': return `${not ? 'not ' : ''}${list((t) => names.tribeEn?.[t] ?? names.tribe[t] ?? String(t))}`;
+    case 'Attribute': return `${not ? 'not ' : ''}${list((t) => elementName(names, t))} element`;
+    case 'SummonPointAttr': return `${not ? 'not ' : ''}on ${list((t) => elementName(names, t))} tiles`;
+    case 'TraitTag': return `${not ? 'not ' : ''}${list((t) => names.traitEn?.[t] ?? names.trait[t] ?? String(t))}`;
+    case 'JobSystemId': return `${not ? 'not ' : ''}${list((t) => names.jobSystemEn?.[t] ?? names.jobSystem[t] ?? String(t))} class`;
+    case 'Weather': return `${not ? 'not ' : ''}in ${list((t) => names.weather?.[t]?.[1] ?? `weather ${t}`)}`;
+    case 'Gender': return `${not ? 'not ' : ''}${n === 0 ? 'male' : 'female'}`;
+    case 'BlockCount': return `blocking ${op || '='} ${n}`;
+    case 'MapType': return n === 1 ? 'in dungeons' : `map type ${n}`;
+    default: {
+      const m = /^Is(\w+)$/.exec(name);
+      if (m) return yes(`vs ${lower(m[1])}`, `not ${lower(m[1])}`);
+      return `${humanize(name)} ${op && op !== '%' ? op : ''} ${nums.join(', ')}`.replace(/\s+/g, ' ').trim();
+    }
+  }
+}
+
+/** Conditions that only wire effects together (or name a quest, a character or an internal counter). */
+const SKIP_COND = new Set(['GiveTalent', 'CharaId', 'GiveLottery', 'PrivateGeneralCounter', 'IsOwner', 'QuestId', 'SpecialActionId',
+  'SkillNo', 'EntryPoint', 'ExtraIndex', 'JobId', 'SortieChara', 'SortieOwnerToken', 'TrainingActiveCheck', 'AliasNumber',
+  'GiveLotterySeriesParameter', 'TouchArea', 'QuestCategory', 'IsTutorial', 'IsScenarioPlay', 'IsNotCleared', 'Exclusive']);
+
+function buffText(name: string, v: number): string | null {
+  if (HIDDEN_BUFF.test(name)) return null;
+  for (const [re, f] of SPECIAL_BUFF) {
+    const sm = re.exec(name);
+    if (sm) return f(sm, v);
+  }
+  const m = /^(\w+?)(Rate|Actual|Fixed)(Plus|Minus)?$/.exec(name);
+  if (!m) return `${humanize(name)} ${v}`;
+  const stat = STAT[m[1]] ?? humanize(m[1]);
+  const sign = m[3] === 'Minus' ? '-' : '+';
+  if (m[2] === 'Rate') return `${stat} ${sign}${v}%`;
+  if (m[2] === 'Actual') return `${stat} ${sign}${v}`;
+  if (m[1] === 'TargetCount' && v === 0) return 'Does not attack';
+  return `${stat} = ${v < 0 ? 'all' : v}`;
+}
+
+/** Ailments an action inflicts: what each value is (chance %, duration in ticks, power), read from the game texts. */
+const INFLICT: Record<string, { label: string; args: ('chance' | 'time' | 'power' | 'buildup' | 'distance')[] }> = {
+  AddStun: { label: 'Stun', args: ['buildup', 'time'] },
+  AddPoison: { label: 'Poison', args: ['chance', 'power', 'time'] },
+  AddBurn: { label: 'Burn', args: ['chance', 'power', 'time'] },
+  AddFrozen: { label: 'Freeze', args: ['chance', 'time'] },
+  AddPetrifaction: { label: 'Petrify', args: ['chance', 'time'] },
+  AddDarkness: { label: 'Darkness', args: ['chance', 'power', 'time'] },
+  AddLaunch: { label: 'Launch', args: ['chance', 'time'] },
+  AddFlinch: { label: 'Flinch', args: ['chance', 'time'] },
+  AddScratch: { label: 'Scratch', args: ['chance', 'time'] },
+  AddSpiderNet: { label: 'Spider web', args: ['power'] },
+  AddBlowOff: { label: 'Blow away', args: ['chance'] },
+  AddKnockBack: { label: 'Knock back', args: ['distance'] },
+  AddBind: { label: 'Cannot move', args: ['time'] },
+  AddTentacle: { label: 'Held by tentacles', args: ['time'] },
+};
+
+function inflictText(kind: { label: string; args: string[] }, p: (i: number) => number | null): string {
+  const parts: string[] = [];
+  kind.args.forEach((arg, i) => {
+    const v = p(i);
+    if (v === null) return;
+    if (arg === 'chance') parts.push(`${v}% chance`);
+    else if (arg === 'time') { if (v > 0) parts.push(sec(v)); }
+    else if (arg === 'buildup') parts.push(`buildup ${v}`);
+    else if (arg === 'power') parts.push(`power ${v}`);
+    else if (arg === 'distance') parts.push(`distance ${v}`);
+  });
+  return parts.length ? `${kind.label} (${parts.join(', ')})` : kind.label;
+}
+
+/** A nested definition's effects as one line ("Poison (40% chance); Attack -10%"). */
+function nestedText(def: NestedFx | undefined, names: EffectNames, depth: number): string {
+  if (!def || depth > 2) return '';
+  return effectsOf(def.talents, def.fx, names, undefined, undefined, depth + 1)
+    .map((e) => [e.text, e.when].filter(Boolean).join(', ')).join('; ');
+}
+
+function actionText(name: string, p: (i: number) => number | null, names: EffectNames, depth: number): string | null {
+  if (HIDDEN_ACTION.has(name)) return null;
+  const a = p(0) ?? 0;
+  const b = p(1);
+  const kind = INFLICT[name];
+  if (kind) return inflictText(kind, p);
+  switch (name) {
+    case 'AddCurse': {
+      const curse = nestedText(names.curse?.[a], names, depth);
+      const t = p(2);
+      return `Curse (${[b !== null ? `${b}% chance` : '', t ? sec(t) : ''].filter(Boolean).join(', ')})${curse ? `: ${curse}` : ''}`;
+    }
+    case 'DamageUp': return `Damage dealt ${x100(a)}`;
+    case 'DamageCut': return `Damage taken ${x100(a)}`;
+    case 'HealCut': return `Healing received ${x100(a)}`;
+    case 'DamageDrain': return `Drain ${a}% of damage dealt`;
+    case 'DamageReflection': return `Reflects damage equal to ${a}% of the attacker's attack`;
+    case 'Avoidance': return `Evades attacks (${a}% chance)`;
+    case 'IgnoreAvoidance': return a < 0 ? 'Ignores evasion' : `Ignores ${a}% of evasion`;
+    case 'ChangeEvacuateRate': return `Retreat refund ${a}%`;
+    case 'AddCost': return `Cost ${signed(a)}`;
+    case 'DestroyGetCost': return `Cost +${a} per enemy defeated`;
+    case 'CostRecoverySpeedChange': return `Cost recovery speed ${signed(a)}%`;
+    case 'Hate': return 'Draws enemy attacks';
+    case 'DirectAttackRate': case 'DirectAttackRateIgnoreAbility': {
+      // value 3: 1 = of max HP, 0 = of current HP (unset: the texts only say "HP"); hit type 4 heals instead
+      const of = p(3) === 1 ? 'max HP' : p(3) === 0 ? 'current HP' : 'HP';
+      const extra = name.endsWith('IgnoreAbility') ? ', ignores abilities' : '';
+      return b === 4 ? `Heal ${a}% of ${of}` : `Damage: ${a}% of ${of}${hit(b)}${extra}`;
+    }
+    case 'DirectAttackPower': case 'DirectAttackPowerEnableAttacker': return `Damage: ${a}% of attack${hit(b)}`;
+    case 'DirectAttackActual': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}`;
+    case 'DirectAttackActualIgnoreAbility': return a >= LASTS_FOREVER / 10 ? 'Defeated instantly' : `${a} damage${hit(b)}, ignores abilities`;
+    case 'DirectHeal': return b === 1 ? `Heal ${a}% of max HP` : b === 2 ? `Heal ${a}% of attack` : `Heal ${a}`;
+    case 'FixedHeal': return `Healing received fixed at ${a}`;
+    case 'AttackRateHeal': return `Heals ${a}% of max HP on attack${b !== null && b < 100 ? ` (${b}% chance)` : ''}`;
+    case 'AddBarrier': return a === 1 ? `Barrier: ${b}% of max HP` : a === 2 ? `Barrier: ${b}% of base attack` : `Barrier (${b ?? a})`;
+    case 'ModeChange': return 'Changes form';
+    case 'TokenSummon': return `Summons ${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}`;
+    case 'TokenSummonTypeSummon': return `Summons ${b && b > 1 ? `${b} × ` : ''}${names.token?.[a] ? `「${names.token[a]}」` : 'a token'}`;
+    case 'TokenOwner': return `Commands ${names.token?.[a] ? `「${names.token[a]}」` : ''} tokens`.replace(/\s+/g, ' ');
+    case 'TokenStockIncrease': return `Token stock ${signed(a)}`;
+    case 'ReSortie': return 'Can redeploy';
+    case 'PenetrationAttack': return 'Also hits ground enemies near the target';
+    case 'ExchangePointAttr': case 'ExchangePointAttrDead': {
+      const where = b === null || b === 0 ? 'tiles' : b < 0 ? 'every tile in range' : `${b} tile${b > 1 ? 's' : ''}`;
+      return `Turns ${where} to ${elementName(names, a)}`;
+    }
+    case 'AwakeAttrAbility': return `Counts as deployed on ${elementName(names, a)} tiles`;
+    case 'ChangeAttr': return `Element becomes ${elementName(names, a)}`;
+    case 'ChangeMatchAtterBuff': return `Same-element tile bonus ${x100(a)}`;
+    case 'ChangeWeather': {
+      const w = names.weather?.[a];
+      const t = p(2);
+      return `Weather: ${w ? w[1] : `#${a}`}${t ? ` for ${sec(t)}` : ''}`;
+    }
+    case 'SkillWaitTimeShortening': return `Skill wait -${sec(a)}`;
+    case 'SkillWaitTimeExtension': return `Skill wait +${sec(a)}`;
+    case 'ReSortieTimeShortening': return `Redeploy wait -${a}%`;
+    case 'RapidFire': return `Attacks fire ${a} shots`;
+    case 'MultiShot': return `${a >= 99 ? 'Hits every target' : `Hits ${a} targets`}${b !== null && b < 100 ? ` (${b}% chance)` : ''}`;
+    case 'AdditionalAttack': return `Up to ${a} extra attacks (${b ?? 100}% chance each)`;
+    case 'ChangeHitType': return a === 3 ? `Ignores defense (${b ?? 100}% chance)` : `Attack type changes (${b ?? 100}% chance)`;
+    case 'Indomitable': {
+      const times = b !== null && b < 999 ? `, ${b === 1 ? 'once' : `up to ${b} times`}` : '';
+      return `Indomitable: at 0 HP recovers over ${sec(a)} instead of dying${times}`;
+    }
+    case 'Immortal': return 'HP does not drop below 1';
+    case 'Revival': return `Revives ${b && b > 1 ? `${b} times` : 'once'} at ${a}% HP`;
+    case 'AddClassActionPoint': return `ACT gauge +${a}%`;
+    case 'DamageField': {
+      const f = names.dfield?.[a];
+      if (!f) return 'Creates a damage field';
+      const dmg = f.damageFixed ? `${f.damageFixed} damage` : `${f.damageRate}% of attack`;
+      return `Damage field: ${dmg}${hit(f.hitType)} every ${sec(f.damageDuration)} for ${sec(f.activeTime)}`;
+    }
+    case 'BuffField': {
+      const inner = nestedText(names.field?.[a], names, depth);
+      return `Field${b ? ` (${sec(b)})` : ''}${inner ? `: ${inner}` : ''}`;
+    }
+    case 'AddGeneralBuffDebuff': case 'AddGeneralBuffDebuff2': {
+      const s = names.status?.[a];
+      if (!s) return 'Applies a special status';
+      const inner = nestedText(s, names, depth);
+      // a status whose effects are all internal (effect playback, counters) is wiring, not an effect
+      if (!inner && s.fx.length) return null;
+      return `「${s.name ?? a}」${s.duration && s.duration > 0 ? ` (${sec(s.duration)})` : ''}: ${inner || s.text || ''}`.replace(/: $/, '');
+    }
+    case 'RemoveGeneralBuffDebuff': return `Removes ${names.status?.[a]?.name ? `「${names.status[a].name}」` : 'a special status'}`;
+    case 'SortieExemption': return 'Does not count toward the unit limit';
+    case 'FixedDamage': return `Damage taken fixed at ${a}`;
+    case 'AttackLockOnTarget': return 'Keeps attacking the same target';
+    case 'DamageTakeOver': return `Takes ${a}% of allies' damage`;
+    case 'HealCoreLife': return `Life ${signed(a)}`;
+    case 'MovableSkill': return 'Skill keeps running while moving';
+    case 'KeepOutSummonPoint': return 'Blocks deployment on tiles';
+    case 'ChangeSkill': return `Next skill becomes ${names.skillName?.[a] ? `「${names.skillName[a]}」` : 'another skill'}`;
+    case 'SkillRandom': return `${a}% chance: ${names.skillName?.[b ?? 0] ? `「${names.skillName[b ?? 0]}」` : 'another skill'}`;
+    case 'Doppelganger': return `Turns into a random formation member at ${a}% of their stats`;
+    case 'MissileReflection': return `Reflects ${b ?? 0}% of ranged damage taken`;
+    case 'AttributeBarrierBoss': return 'Element barrier';
+    case 'SkillTimeExtension': return `Skill duration +${sec(a)}`;
+    default: return humanize(name) + (a ? ` (${a})` : '');
+  }
+}
+
+/** 501..528: states set on the unit (510 skills sealed, 519 cannot be healed);
+ *  901..914: ailment immunities (battle ailment order).
+ *  Matched against the game's texts.
+ *  502's value is how long the enemy stops, in ticks (15 = 0.5 s, 90 = 3 s). */
+const AILMENTS = ['stun', 'petrification', 'spider web', 'poison', 'blow-away', 'knock-back', 'tentacle', 'burn', 'scratch',
+  'freeze', 'darkness', 'curse', 'launch', 'flinch'];
+function statusText(id: number, v: number): string | null {
+  if (id >= 901 && id <= 914) return `Immune to ${AILMENTS[id - 901]}`;
+  switch (id) {
+    case 501: return 'Paralysed';
+    case 502: return v > 0 ? `Stops enemies for ${sec(v)}` : 'Stops enemies briefly';
+    case 503: return 'Flying';
+    case 504: return 'Covert: not targeted by ranged attacks';
+    case 505: return 'Draws enemy attacks';
+    case 506: return 'Hit stop';
+    case 508: return 'Confused';
+    case 509: return 'Charmed';
+    case 510: return 'Skills sealed';
+    case 511: return 'Knocked down';
+    case 519: return 'Cannot be healed';
+    case 520: return 'Cannot receive buffs';
+    default: return null;
+  }
+}
+
+/** One readable line per visible talent of a skill or ability, at a skill level (abilities: as listed). */
+export function effectsOf(talents: TalentParams, fx: Fx[] | undefined, names: EffectNames, level?: number, skill?: SkillDef, depth = 0): EffectLine[] {
+  if (!fx) return [];
+  const [rate, addRate] = skill && level !== undefined ? skillRates(skill, level) : [0, 0];
+  const out: EffectLine[] = [];
+  fx.forEach(([id, timing, range, trig, act], i) => {
+    const p = (k: number) => talentValue(talents[i], k, 0, rate, addRate);
+    let text: string | null;
+    if (id <= 500) text = names.buff[id] ? buffText(names.buff[id], p(0) ?? 0) : null;
+    else text = statusText(id, p(0) ?? 0) ?? (names.action[id] ? actionText(names.action[id], p, names, depth) : null);
+    if (!text) return;
+    // conditions sharing an or-group option ('|1') are alternatives: "on Water tiles or on Wind tiles"
+    const conds: string[] = [];
+    const groups = new Map<string, number>();
+    for (const c of [...trig, ...act]) {
+      if (SKIP_COND.has(names.cond[c[0]] ?? '')) continue;
+      const text = condText(c, names);
+      if (!text) continue;
+      const g = c[2][0]?.startsWith('|') ? c[2][0] : null;
+      if (g && groups.has(g)) conds[groups.get(g)!] += ` or ${text}`;
+      else { if (g) groups.set(g, conds.length); conds.push(text); }
+    }
+    const t = TIMING[names.timing[timing] ?? ''] ?? humanize(names.timing[timing] ?? '');
+    const when = [...new Set([t, ...conds].filter(Boolean))].join(', ');
+    const who = RANGE[names.range[range] ?? ''];
+    const first = text.match(NUM)?.[0];
+    // the same line twice (one talent per class rank or per counter step) shows once
+    if (out.some((o) => o.text === text && o.when === (when || undefined) && o.who === (who && who !== 'Self' ? who : undefined))) return;
+    out.push({
+      text, key: text.replace(NUM, 'N'), amount: first !== undefined ? Number(first) : null,
+      ...(when ? { when } : {}), ...(who && who !== 'Self' ? { who } : {}),
+    });
+  });
+  return mergeAlternatives(out);
+}
+
+/** Lines with the same effect whose conditions differ in one place only ("6+ Fire units", "6+ Water units")
+ *  become one line listing the alternatives ("6+ Fire / Water units"). */
+function mergeAlternatives(lines: EffectLine[]): EffectLine[] {
+  const out: EffectLine[] = [];
+  for (const line of lines) {
+    const parts = (line.when ?? '').split(', ');
+    const twin = out.find((o) => {
+      if (o.text !== line.text || o.who !== line.who || !o.when || !line.when) return false;
+      const op = o.when.split(', ');
+      return op.length === parts.length && op.filter((x, i) => x !== parts[i]).length === 1;
+    });
+    if (!twin) { out.push({ ...line }); continue; }
+    const tp = twin.when!.split(', ');
+    const i = tp.findIndex((x, k) => x !== parts[k]);
+    const [a, b] = [tp[i], parts[i]];
+    // keep the shared words once: ">= 6 Fire units in formation" + ">= 6 Water units in formation" -> ">= 6 Fire / Water units in formation"
+    const aw = a.split(' '); const bw = b.split(' ');
+    let pre = 0; while (pre < aw.length && pre < bw.length && aw[pre] === bw[pre]) pre++;
+    let suf = 0; while (suf < aw.length - pre && suf < bw.length - pre && aw[aw.length - 1 - suf] === bw[bw.length - 1 - suf]) suf++;
+    const mid = (w: string[]) => w.slice(pre, w.length - suf).join(' ');
+    tp[i] = [...aw.slice(0, pre), `${mid(aw)} / ${mid(bw)}`, ...aw.slice(aw.length - suf)].join(' ');
+    twin.when = tp.join(', ');
+  }
+  return out;
+}

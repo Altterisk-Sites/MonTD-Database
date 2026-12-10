@@ -1,0 +1,9 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+
+# art is kept out of this repository
+/public/img/
+/public/spine/
+/public/voice/
