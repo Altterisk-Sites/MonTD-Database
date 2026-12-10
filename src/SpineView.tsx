@@ -1,6 +1,7 @@
 // The character page's animation viewer, built from the hub's canvas viewer parts (DESIGN.md "Canvas viewers").
 // The build converts the game's Spine 3.8 skeletons to 4.2 JSON with premultiplied atlases, so the hub's
 // spine-pixi-v8 path reads them directly.
+import { artUrl } from './assets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Center, Spinner, Text, Wrap, WrapItem } from '@altterisk/game-hub/ui';
 import {
@@ -52,7 +53,7 @@ function loadFiles(file: string): Promise<ArchiveFiles> {
   let pending = fileCache.get(file);
   if (!pending) {
     const base = file.replace(/\.\w+$/, '');
-    const dir = `/spine/${base}/`;
+    const dir = artUrl(`/spine/${base}/`);
     pending = (async () => {
       const atlas = await fetchBlob(`${dir}${base}.atlas`);
       const pages = (await atlas.text()).split(/\r?\n/).map((l) => l.trim()).filter((l) => /\.(png|webp)$/i.test(l));

@@ -2,6 +2,7 @@ import { createJsonLoader, useJson } from '@altterisk/game-hub/data';
 import type { GameId, UnitTier } from '@altterisk/game-hub';
 import type { Talents } from './talentText';
 import type { EffectNames } from './effects';
+import { artUrl } from './assets';
 
 /** The hub's game id for the shell. Monster Musume TD has no entry of its own in game-hub yet, so the site borrows
  *  an existing one (its accent and footer); change it here once the game is added there. */
@@ -196,18 +197,18 @@ export const useCharms = () => useJson<Charms>(loader, 'charms');
 export const useEffectNames = () => useJson<EffectNames>(loader, 'effectnames');
 
 export const img = {
-  char: (id: number, skin = 0, small = false) => `/img/char/${id}_${skin}${small ? '_s' : ''}.webp`,
-  uw: (id: number) => `/img/uw/${id}.webp`,
-  eq: (id: number) => `/img/eq/${id}.webp`,
-  job: (id: number) => `/img/job/${id}.webp`,
-  weaponType: (id: number) => `/img/weapontype/${id}.webp`,
-  charm: (id: number) => `/img/charm/${id}.webp`,
-  ground: (id: number) => `/img/ground/${id}.webp`,
-  type: (id: number) => `/img/type/${id}.webp`,
-  gallery: (id: number) => `/img/gallery/${id}.webp`,
-  announce: (id: number) => `/img/announce/${id}.webp`,
-  event: (id: number, file: string) => `/img/event/${id}/${file}.webp`,
-  voice: (name: string) => `/voice/${name}.wav`,
+  char: (id: number, skin = 0, small = false) => artUrl(`/img/char/${id}_${skin}${small ? '_s' : ''}.webp`),
+  uw: (id: number) => artUrl(`/img/uw/${id}.webp`),
+  eq: (id: number) => artUrl(`/img/eq/${id}.webp`),
+  job: (id: number) => artUrl(`/img/job/${id}.webp`),
+  weaponType: (id: number) => artUrl(`/img/weapontype/${id}.webp`),
+  charm: (id: number) => artUrl(`/img/charm/${id}.webp`),
+  ground: (id: number) => artUrl(`/img/ground/${id}.webp`),
+  type: (id: number) => artUrl(`/img/type/${id}.webp`),
+  gallery: (id: number) => artUrl(`/img/gallery/${id}.webp`),
+  announce: (id: number) => artUrl(`/img/announce/${id}.webp`),
+  event: (id: number, file: string) => artUrl(`/img/event/${id}/${file}.webp`),
+  voice: (name: string) => artUrl(`/voice/${name}.mp3`),
 };
 
 /** A class's icon. The game draws one icon per main class; the newest chains ship none of their own, so every job
@@ -310,6 +311,8 @@ export interface StageMap {
   w: number;
   h: number;
   ground?: number;
+  /** battle size rate: deploy tiles are drawn this much larger (small maps 1.35) */
+  scale?: number;
   core: [number, number][];
   points: [number, number, number, number, number[], number, number[]][];
   routes: Record<string, [number, number][]>;

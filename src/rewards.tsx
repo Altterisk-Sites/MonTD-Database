@@ -1,4 +1,5 @@
 import type { RewardItem } from '@altterisk/game-hub';
+import { artUrl } from './assets';
 import type { Reward } from './data';
 
 type Wallets = Record<string, [string, string | null]>;
@@ -6,7 +7,7 @@ type Wallets = Record<string, [string, string | null]>;
 /** A reward or price as an icon + name. */
 export function walletOf(wallets: Wallets | undefined, kind: string, key: string): { name: string; icon: string | null } {
   const w = wallets?.[`${kind}:${key}`];
-  return { name: w?.[0] ?? key, icon: w?.[1] ?? null };
+  return { name: w?.[0] ?? key, icon: w?.[1] ? artUrl(w[1]) : null };
 }
 
 export function WalletIcon({ src }: { src: string | null }) {

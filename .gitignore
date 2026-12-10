@@ -3,7 +3,5 @@ dist/
 __pycache__/
 *.pyc
 
-# art is kept out of this repository
-/public/img/
-/public/spine/
-/public/voice/
+# art (img/, spine/, voice/) is served from the asset repos, not this one
+/art/

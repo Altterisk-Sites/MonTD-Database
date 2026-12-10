@@ -1,5 +1,13 @@
 // A stage's map drawn over its ground image: enemy routes, deploy points and the core.
-import { img, type StageMap } from './data';
+import { useJson } from '@altterisk/game-hub/data';
+import { img, loader, type StageMap } from './data';
+import { artUrl } from './assets';
+
+/** Deploy-point kinds: 1 melee, 2 ranged, 3 any unit; 4 is a warp node on a route, with no tile. */
+const TILE_KIND: Record<number, string> = { 1: 'near', 2: 'far', 3: 'all' };
+const TILE_LABEL: Record<string, string> = { near: 'Melee tile', far: 'Ranged tile', all: 'Any-unit tile' };
+/** The game's tile sprite for a kind and element (0 = no element), and the sealed tile. */
+const tileUrl = (key: string) => artUrl(`/img/map/${key}.webp`);
 
 const ROUTE_COLOURS = 8;
 
@@ -25,8 +33,10 @@ export function StageMapView({ map, route, onRoute, elementName }: {
   onRoute: (route: number) => void;
   elementName: (id: number) => string;
 }) {
+  const { data: tiles } = useJson<Record<string, [number, number]>>(loader, 'maptiles');
   const [vx, vy, vw, vh] = bounds(map);
-  const u = map.w / 1920; // drawing unit: sizes follow the map's scale
+  const u = map.w / 1280; // drawing unit: sizes follow the map's scale
+  const k = map.scale ?? 1; // battle size rate: small maps draw tiles larger
   const ids = Object.keys(map.routes).map(Number).sort((a, b) => a - b);
   return (
     <figure className="montd-map">
@@ -57,17 +67,20 @@ export function StageMapView({ map, route, onRoute, elementName }: {
           );
         })}
         {map.points.map(([id, type, x, y, attrs, flags]) => {
-          const el = attrs[0];
-          const r = 30 * u;
-          const title = [`Deploy point ${id}`, type === 2 ? 'ranged' : 'path', ...attrs.map((a) => `${elementName(a)} tile`),
+          const kind = TILE_KIND[type];
+          if (!kind) return null;
+          const el = attrs.find((a) => a > 0) ?? 0;
+          const key = `${kind}_${el}`;
+          const [tw, th] = (tiles?.[key] ?? [80, 46]).map((v) => v * k);
+          const title = [`${TILE_LABEL[kind]} ${id}`, ...attrs.filter((a) => a > 0).map((a) => `${elementName(a)} tile`),
             flags & 1 ? 'sealed' : '', flags & 2 ? 'hidden' : '', flags & 4 ? 'treasure' : ''].filter(Boolean).join(' · ');
+          const [sw, sh] = (tiles?.sealed ?? [100, 100]).map((v) => v * k);
           return (
-            <g key={id} transform={`translate(${x},${y})`} className={`montd-map__point montd-map__point--${type === 2 ? 'ranged' : 'path'}${flags & 2 ? ' is-hidden' : ''}`}
-              style={el ? { color: `var(--montd-el-${el})` } : undefined}>
+            <g key={id} transform={`translate(${x},${y})`} className={`montd-map__point${flags & 2 ? ' is-hidden' : ''}`}>
               <title>{title}</title>
-              {type === 2 ? <circle r={r} strokeWidth={5 * u} /> : <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={6 * u} strokeWidth={5 * u} />}
-              {flags & 1 ? <path d={`M${-r * 0.6},${-r * 0.6} L${r * 0.6},${r * 0.6} M${r * 0.6},${-r * 0.6} L${-r * 0.6},${r * 0.6}`} className="montd-map__seal" strokeWidth={6 * u} /> : null}
-              {flags & 4 ? <text className="montd-map__treasure" fontSize={30 * u} dy="0.35em">★</text> : null}
+              <image href={tileUrl(key)} x={-tw / 2} y={-th / 2} width={tw} height={th} />
+              {flags & 1 ? <image href={tileUrl('sealed')} x={-sw / 4} y={-sh / 2} width={sw / 2} height={sh / 2} /> : null}
+              {flags & 4 ? <text className="montd-map__treasure" fontSize={36 * u} y={-th / 2} dy="0.35em">★</text> : null}
             </g>
           );
         })}
@@ -79,10 +92,12 @@ export function StageMapView({ map, route, onRoute, elementName }: {
         ))}
       </svg>
       <figcaption className="montd-map__legend">
-        <span><span className="montd-map__key montd-map__key--path" aria-hidden="true" /> Path deploy point</span>
-        <span><span className="montd-map__key montd-map__key--ranged" aria-hidden="true" /> Ranged deploy point</span>
-        <span><span className="montd-map__key montd-map__key--core" aria-hidden="true" /> Core</span>
-        <span>✕ sealed · ★ treasure · coloured = element tile</span>
+        {Object.entries(TILE_LABEL).map(([k, label]) => (
+          <span key={k}><img src={tileUrl(`${k}_0`)} alt="" className="montd-map__key" />{label}</span>
+        ))}
+        <span><img src={tileUrl('near_2')} alt="" className="montd-map__key" />Element tile (its colour)</span>
+        <span><img src={tileUrl('sealed')} alt="" className="montd-map__key montd-map__key--seal" />Sealed</span>
+        <span><span className="montd-map__core-key" aria-hidden="true" /> Core · ★ treasure</span>
         <span>Numbered lines: enemy routes (tap to highlight)</span>
       </figcaption>
     </figure>

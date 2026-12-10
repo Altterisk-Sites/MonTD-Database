@@ -4,8 +4,8 @@ A fan-made database for **Monster Musume TD** (モンスター娘TD): monster gi
 story art and voices, plus equipment icons and event art.
 
 A React (Vite) site on the shared [game-hub](https://github.com/Altterisk/game-hub) shell. The data under
-`public/data/` is loaded as static files; art (`public/img/`, `public/spine/`, `public/voice/`) is kept out of this
-repository.
+`public/data/` is loaded as static files; art is served from the [Altterisk-Sites](https://github.com/Altterisk-Sites) `MonTD-assets`
+repositories through jsDelivr (see `.env.production`).
 
 ## Run
 
