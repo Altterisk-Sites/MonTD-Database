@@ -202,6 +202,7 @@ export const img = {
   job: (id: number) => `/img/job/${id}.webp`,
   weaponType: (id: number) => `/img/weapontype/${id}.webp`,
   charm: (id: number) => `/img/charm/${id}.webp`,
+  ground: (id: number) => `/img/ground/${id}.webp`,
   type: (id: number) => `/img/type/${id}.webp`,
   gallery: (id: number) => `/img/gallery/${id}.webp`,
   announce: (id: number) => `/img/announce/${id}.webp`,
@@ -261,11 +262,15 @@ export interface Stage {
   enemies?: [number, number, number][];
   sub?: string;
   text?: string;
+  /** map id: data/maps/<map>.json */
+  map?: number;
+  /** time limit in battle frames (30 a second) */
+  limit?: number;
 }
 
 export interface Enemy {
   name: string;
-  nick: string;
+  nick?: string;
   element: number;
   life: number;
   power: number;
@@ -273,14 +278,51 @@ export interface Enemy {
   mdef: number;
   range: number;
   speed: number;
-  tribe: string;
+  tribe?: string;
+  /** sub tribe */
+  sub?: string;
   icon: number;
-  abilities: number[];
-  resist: Record<string, number>;
-  cost: number;
-  /** stages it appears in (first 40) */
+  abilities?: number[];
+  resist?: Record<string, number>;
+  cost?: number;
+  text?: string;
+  /** 1 when it flies */
+  fly?: number;
+  /** damage type: 1 physical, 2 magic, 3 piercing, 4 heal */
+  hit?: number;
+  targets?: number;
+  /** attack interval (frames) and attack speed % */
+  interval?: number;
+  aspeed?: number;
+  /** hits per attack */
+  hits?: number;
+  traits?: number[];
+  /** 1: not counted as an enemy to defeat */
+  uninvolved?: number;
+  /** every stage it appears in */
   stages?: number[];
 }
+
+/** A stage map: world size, deploy points, enemy routes and waves (positions with a top-left origin).
+ *  points: [id, type (1 path / 2 ranged), x, y, element ids, flags (1 sealed, 2 hidden, 4 treasure), ability ids];
+ *  wave deployments: [frame, route, enemy, flags (1 boss, 2 need not be defeated, 4 random, 8 ends the battle, 16 drop)]. */
+export interface StageMap {
+  w: number;
+  h: number;
+  ground?: number;
+  core: [number, number][];
+  points: [number, number, number, number, number[], number, number[]][];
+  routes: Record<string, [number, number][]>;
+  waves: { id: number; start: number; auto: number; next: number; calls: number; d: [number, number, number, number][] }[];
+}
+
+/** Battle frames per second (a stage's 7200-frame limit shows in game as 4:00). */
+export const BATTLE_FPS = 30;
+export const battleTime = (frames: number) => {
+  const s = frames / BATTLE_FPS;
+  return s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `${Math.round(s * 10) / 10}s`;
+};
+export const HIT_TYPE: Record<number, string> = { 1: 'Physical', 2: 'Magic', 3: 'Piercing', 4: 'Heal' };
 
 export interface ShopItem {
   id: number;
@@ -331,6 +373,7 @@ export interface BeastBuff { min: number; max: number; ability?: number }
 
 export const useStages = () => useJson<Stage[]>(loader, 'stages');
 export const useEnemies = () => useJson<Record<string, Enemy>>(loader, 'enemies');
+export const useStageMap = (id: number | undefined) => useJson<StageMap>(loader, id ? `maps/${id}` : null);
 export const useShops = () => useJson<Shop[]>(loader, 'shops');
 export const useBeasts = () => useJson<{ beasts: Beast[]; levelBuffs: BeastBuff[]; countBuffs: BeastBuff[] }>(loader, 'beasts');
 /** "<kind>:<key>" -> [name, icon url | null] */

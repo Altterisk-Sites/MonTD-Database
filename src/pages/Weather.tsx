@@ -1,0 +1,101 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { LoadState, Panel } from '@altterisk/game-hub';
+import { displayName, img, useCharacters, useEffectNames, useEnemies, useTalents } from '../data';
+import { effectsOf, type Fx } from '../effects';
+import { EffectList } from '../unitParts';
+
+interface Source { kind: 'char' | 'enemy'; id: number; name: string; icon: number; via: string }
+
+/** Every weather: what it does (its effect versions) and who brings it or benefits from it. */
+export default function Weather() {
+  const { data: names, loading, error } = useEffectNames();
+  const { data: talents } = useTalents();
+  const { data: chars } = useCharacters();
+  const { data: enemies } = useEnemies();
+
+  const info = useMemo(() => {
+    if (!names || !talents) return null;
+    const changeId = Number(Object.entries(names.action).find(([, v]) => v === 'ChangeWeather')?.[0]);
+    const weatherCond = Number(Object.entries(names.cond).find(([, v]) => v === 'Weather')?.[0]);
+    // which skills / abilities set a weather (with the effect version they use), and which react to one
+    const sets = new Map<number, Map<string, number>>(); // weather -> "skills:id" -> effect version
+    const likes = new Map<number, Set<string>>();
+    for (const kind of ['skills', 'abilities'] as const) {
+      for (const [k, d] of Object.entries(talents[kind])) {
+        (d.fx ?? []).forEach((f: Fx, i) => {
+          if (f[0] === changeId) {
+            const w = d.talents[i]?.[0]?.[0]?.[0];
+            const v = d.talents[i]?.[0]?.[1]?.[0] ?? 0;
+            if (w) { if (!sets.has(w)) sets.set(w, new Map()); sets.get(w)!.set(`${kind}:${k}`, v); }
+          }
+          for (const c of [...f[3], ...f[4]]) {
+            if (c[0] === weatherCond && c[2][0] !== '!') for (const w of c[1]) { if (!likes.has(w)) likes.set(w, new Set()); likes.get(w)!.add(`${kind}:${k}`); }
+          }
+        });
+      }
+    }
+    const owners = (keys: Iterable<string>): Source[] => {
+      const out: Source[] = [];
+      const want = new Set(keys);
+      for (const c of chars ?? []) {
+        if (c.outfit) continue;
+        const hit = [...(c.skills ?? []).map((s) => `skills:${s.id}`), ...(c.abilities ?? []).map((a) => `abilities:${a.id}`)].find((k) => want.has(k));
+        if (hit) out.push({ kind: 'char', id: c.id, name: displayName(c), icon: c.id, via: talents[hit.startsWith('skills') ? 'skills' : 'abilities'][hit.split(':')[1]]?.name ?? '' });
+      }
+      for (const [eid, e] of Object.entries(enemies ?? {})) {
+        const hit = (e.abilities ?? []).map((a) => `abilities:${a}`).find((k) => want.has(k));
+        if (hit) out.push({ kind: 'enemy', id: Number(eid), name: e.name, icon: e.icon, via: talents.abilities[hit.split(':')[1]]?.name ?? '' });
+      }
+      return out;
+    };
+    return Object.entries(names.weather ?? {}).map(([wid, [jp, en]]) => {
+      const w = Number(wid);
+      const versions = Object.entries(names.weatherFx ?? {}).filter(([, x]) => x.name === `天候変化(${jp})`);
+      return { w, jp, en, versions, by: owners(sets.get(w)?.keys() ?? []), likes: owners(likes.get(w) ?? []) };
+    });
+  }, [names, talents, chars, enemies]);
+
+  return (
+    <>
+      <h1 className="montd-page-title">Weather</h1>
+      <p className="montd-muted">Some skills and enemy abilities change the weather for a while. Each weather has its own effects, and some
+        units get stronger in a given weather.</p>
+      <LoadState loading={loading} error={error} />
+      {info && (
+        <div className="montd-stack">
+          {info.map(({ w, jp, en, versions, by, likes }) => (
+            <Panel key={w} title={`${en} · ${jp}`}>
+              {versions.length > 0 ? versions.map(([vid, v]) => (
+                <div key={vid} className="montd-weather-fx">
+                  <p className="montd-ttext">{v.text}</p>
+                  {names && <EffectList items={effectsOf(v.talents, v.fx, names)} />}
+                </div>
+              )) : <p className="montd-muted">No effect data in the game files.</p>}
+              <SourceList title="Brought by" list={by} />
+              <SourceList title="Stronger in it" list={likes} />
+            </Panel>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SourceList({ title, list }: { title: string; list: Source[] }) {
+  if (!list.length) return null;
+  return (
+    <div className="montd-weather-src">
+      <h3 className="montd-subhead">{title} <span className="montd-muted">({list.length})</span></h3>
+      <ul className="montd-chiplinks">
+        {list.map((s) => (
+          <li key={`${s.kind}${s.id}`}>
+            <Link to={s.kind === 'char' ? `/characters/${s.id}` : `/enemies/${s.id}`} className="montd-inline-icon" title={s.via}>
+              <img src={img.char(s.icon, 0, true)} alt="" loading="lazy" />{s.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

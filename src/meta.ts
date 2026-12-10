@@ -33,6 +33,7 @@ export const LIST_META: Record<string, PageMeta> = {
   '/exchange': { title: 'Exchange', description: 'Monster Musume TD exchange shops: what each event currency, medal and ticket buys.' },
   '/events': { title: 'Events', description: 'Monster Musume TD events: banners, periods, stages and exchange shops.' },
   '/enemies': { title: 'Enemies', description: 'Every Monster Musume TD enemy: stats, element, tribe and the stages it appears in.' },
+  '/weather': { title: 'Weather', description: 'Every Monster Musume TD weather: what it does, which skills and enemies bring it, and who gets stronger in it.' },
   '/gachas': { title: 'Gachas', description: 'Monster Musume TD gachas: periods, costs, featured characters and line-ups.' },
   '/missions': { title: 'Missions', description: 'Monster Musume TD missions: normal, daily, weekly and event missions with their rewards.' },
   '/buffs': { title: 'Buffs', description: 'Which Monster Musume TD characters give the biggest of each effect: attack, damage, defense, cost and more.' },

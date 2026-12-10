@@ -16,6 +16,8 @@ import BeastDetail from './pages/BeastDetail';
 import Exchange from './pages/Exchange';
 import Events from './pages/Events';
 import Enemies from './pages/Enemies';
+import EnemyDetail from './pages/EnemyDetail';
+import Weather from './pages/Weather';
 import Gachas from './pages/Gachas';
 import Source from './pages/Source';
 import Missions from './pages/Missions';
@@ -46,6 +48,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="exchange" element={<Exchange />} />
           <Route path="events" element={<Events />} />
           <Route path="enemies" element={<Enemies />} />
+          <Route path="enemies/:id" element={<EnemyDetail />} />
+          <Route path="weather" element={<Weather />} />
           <Route path="gachas" element={<Gachas />} />
           <Route path="missions" element={<Missions />} />
           <Route path="buffs" element={<Buffs />} />

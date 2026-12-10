@@ -25,7 +25,7 @@ export default function Enemies() {
   const all = useMemo(() => Object.entries(data ?? {}).map(([id, e]) => ({ id: Number(id), ...e })), [data]);
   const shown = useMemo(() => {
     const w = q.trim().toLowerCase();
-    return all.filter((e) => (!element || String(e.element) === element) && (!w || `${e.id} ${e.name} ${e.nick} ${e.tribe}`.toLowerCase().includes(w)));
+    return all.filter((e) => (!element || String(e.element) === element) && (!w || `${e.id} ${e.name} ${e.nick ?? ''} ${e.tribe ?? ''}`.toLowerCase().includes(w)));
   }, [all, q, element]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -43,7 +43,7 @@ export default function Enemies() {
           {elements.map((el) => (
             <FilterChip key={el} active={element === String(el)} onClick={() => set('element', element === String(el) ? null : String(el))}
               count={all.filter((e) => e.element === el).length}>
-              <img className="montd-chip-icon" src={img.type(el)} alt="" />{names?.element[el] ?? el}
+              <img className="montd-chip-icon" src={img.type(el)} alt="" />{names?.elementEn[el] ?? names?.element[el] ?? el}
             </FilterChip>
           ))}
         </FilterRow>
@@ -64,7 +64,7 @@ export default function Enemies() {
               <tr key={e.id}>
                 <td data-label="Enemy" className="montd-cell-name">
                   <span className="montd-inline-icon"><img src={img.char(e.icon, 0, true)} alt="" loading="lazy" />
-                    <span>{e.name} <span className="hub-id">#{e.id}</span><span className="montd-muted"> {[names?.element[e.element], e.tribe].filter(Boolean).join(' · ')}</span></span>
+                    <span><Link to={`/enemies/${e.id}`}>{e.name}</Link> <span className="hub-id">#{e.id}</span><span className="montd-muted"> {[names?.elementEn[e.element] ?? names?.element[e.element], e.tribe].filter(Boolean).join(' · ')}</span></span>
                   </span>
                 </td>
                 <td data-label="HP">{e.life.toLocaleString()}</td>

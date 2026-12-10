@@ -35,6 +35,8 @@ export interface EffectNames {
   dfield?: Record<string, { activeTime: number; damageDuration: number; damageRate: number; damageFixed: number; hitType: number }>;
   token?: Record<string, string>;
   skillName?: Record<string, string>;
+  /** the effects a weather brings (a ChangeWeather's 2nd value) */
+  weatherFx?: Record<string, NestedFx>;
 }
 
 /** [talentId, timing, range, triggerData, activeData]; a condition is [type, nums, options, target]. */
@@ -62,7 +64,7 @@ const STAT: Record<string, string> = {
   BlockNum: 'Block', TargetCount: 'Targets', HealingLimit: 'Healing cap', Hate: 'Aggro', FarHate: 'Ranged aggro',
   SummonCost: 'Deploy cost', Critical: 'Critical rate', CriticalDamage: 'Critical damage', MoveCost: 'Move cost',
   Regenerate: 'HP regeneration', SkillFirstWaitRate: 'First skill wait', ReceiveCritical: 'Critical damage taken',
-  AwakeReflect: 'Reflect rate',
+  AwakeReflect: 'Reflect rate', Slip: 'Damage over time',
 };
 
 /** Ailment names as the buff and condition names spell them. */
@@ -329,7 +331,8 @@ function actionText(name: string, p: (i: number) => number | null, names: Effect
     case 'ChangeWeather': {
       const w = names.weather?.[a];
       const t = p(2);
-      return `Weather: ${w ? w[1] : `#${a}`}${t ? ` for ${sec(t)}` : ''}`;
+      const fx = nestedText(names.weatherFx?.[b ?? 0], names, depth) || names.weatherFx?.[b ?? 0]?.text;
+      return `Weather: ${w ? w[1] : `#${a}`}${t ? ` for ${sec(t)}` : ''}${fx ? ` (${fx})` : ''}`;
     }
     case 'SkillWaitTimeShortening': return `Skill wait -${sec(a)}`;
     case 'SkillWaitTimeExtension': return `Skill wait +${sec(a)}`;

@@ -9,6 +9,26 @@
   --montd-sub-defense: #5a9be0;
   --montd-sub-support: #4fbf7f;
   --montd-sub-ultimate: #e2b34a;
+  /* stage maps (game data colours): one colour per enemy route, and the tile elements (1 neutral .. 7 earth) */
+  --montd-route-0: #ff5d5d;
+  --montd-route-1: #ffb347;
+  --montd-route-2: #ffe35a;
+  --montd-route-3: #7be37b;
+  --montd-route-4: #5ad1ff;
+  --montd-route-5: #8f8bff;
+  --montd-route-6: #ff7ad9;
+  --montd-route-7: #f2f2f2;
+  --montd-el-1: #c9c9c9;
+  --montd-el-2: #ff6a4d;
+  --montd-el-3: #4da3ff;
+  --montd-el-4: #5fd17a;
+  --montd-el-5: #ffd84d;
+  --montd-el-6: #b07cff;
+  --montd-el-7: #c8915a;
+  --montd-map-path: #f4f4f4;
+  --montd-map-ranged: #9fd3ff;
+  --montd-map-core: #ffd84d;
+  --montd-map-shadow: rgba(0, 0, 0, 0.55);
 }
 
 /* ---- page frame */
@@ -247,3 +267,52 @@
 .montd-charm { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px;
   border: 1px solid var(--hub-border); border-radius: var(--hub-radius-md); background: var(--hub-surface-raised); }
 .montd-charm img { width: 64px; height: 64px; object-fit: contain; }
+
+/* ---- stage map */
+.montd-map { margin: 0; display: grid; gap: 8px; }
+.montd-map svg { width: 100%; height: auto; display: block; border-radius: var(--hub-radius-md); background: var(--hub-surface-raised); }
+.montd-map__void { fill: var(--hub-bg); }
+.montd-map__noground { fill: var(--hub-surface-raised); }
+.montd-map__route { cursor: pointer; }
+.montd-map__route polyline { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9;
+  filter: drop-shadow(0 0 3px var(--montd-map-shadow)); }
+.montd-map__route circle { fill: currentColor; stroke: var(--montd-map-shadow); stroke-width: 3; }
+.montd-map__route text { fill: var(--hub-bg); text-anchor: middle; font-weight: 700; }
+.montd-map__route.is-dim { opacity: 0.18; }
+.montd-map__point { color: var(--montd-map-path); }
+.montd-map__point--ranged { color: var(--montd-map-ranged); }
+.montd-map__point rect, .montd-map__point circle { fill: color-mix(in srgb, currentColor 35%, transparent); stroke: currentColor; }
+.montd-map__point.is-hidden rect, .montd-map__point.is-hidden circle { stroke-dasharray: 8 6; }
+.montd-map__seal { stroke: var(--hub-danger); stroke-linecap: round; }
+.montd-map__treasure { fill: var(--montd-map-core); text-anchor: middle; }
+.montd-map__core path { fill: color-mix(in srgb, var(--montd-map-core) 60%, transparent); stroke: var(--montd-map-core); }
+.montd-map__legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--hub-text-muted); }
+.montd-map__legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.montd-map__key { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--montd-map-path); }
+.montd-map__key--path { border-radius: 3px; }
+.montd-map__key--ranged { border-color: var(--montd-map-ranged); border-radius: 50%; }
+.montd-map__key--core { border-color: var(--montd-map-core); transform: rotate(45deg) scale(0.85); }
+.montd-route-chip { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; border: 1px solid currentColor; font: inherit;
+  font-weight: 700; background: color-mix(in srgb, currentColor 18%, transparent); cursor: pointer; }
+.montd-nowrap { white-space: nowrap; }
+
+/* ---- enemy cards (stage Enemies tab, enemy page) */
+.montd-enemies { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.montd-enemies > * { min-width: 0; }
+.montd-enemy { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--hub-border); border-radius: var(--hub-radius-md); background: var(--hub-surface-raised); }
+.montd-enemy__head { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; }
+.montd-enemy__head img { width: 48px; height: 48px; border-radius: var(--hub-radius-sm); object-fit: cover; }
+.montd-enemy__name { font-weight: 700; }
+.montd-enemy__stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px 12px; margin: 0; }
+.montd-enemy__stats > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--hub-border); padding: 2px 0; }
+.montd-enemy__stats dt { color: var(--hub-text-muted); font-size: 13px; }
+.montd-enemy__stats dd { margin: 0; font-weight: 600; font-size: 13px; }
+.montd-resists { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; }
+.montd-resists li { padding: 2px 8px; border-radius: var(--hub-radius-sm); background: var(--hub-surface); color: var(--hub-text-muted); }
+.montd-resists strong { color: var(--hub-text); }
+.montd-subhead { margin: 12px 0 8px; font-size: 15px; }
+.montd-appears + .montd-appears { margin-top: 8px; }
+
+/* ---- weather */
+.montd-weather-fx + .montd-weather-fx { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hub-border); }
+.montd-chiplinks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; }
