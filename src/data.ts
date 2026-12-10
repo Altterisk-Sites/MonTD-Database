@@ -313,7 +313,8 @@ export interface StageMap {
   core: [number, number][];
   points: [number, number, number, number, number[], number, number[]][];
   routes: Record<string, [number, number][]>;
-  waves: { id: number; start: number; auto: number; next: number; calls: number; d: [number, number, number, number][] }[];
+  /** by: what starts a wave that does not start on its own: [enemy id, 'summon' | 'open', when] */
+  waves: { id: number; start: number; auto: number; next: number; calls: number; d: [number, number, number, number][]; by?: [number, string, string][] }[];
 }
 
 /** Battle frames per second (a stage's 7200-frame limit shows in game as 4:00). */

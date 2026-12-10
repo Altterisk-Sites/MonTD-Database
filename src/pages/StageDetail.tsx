@@ -23,15 +23,25 @@ const FLAG_LABEL: [number, string, string][] = [
   [16, 'Drops an item', ''],
 ];
 
-/** How a wave starts: at a time, after another wave, or when something triggers it. */
-function waveStart(map: StageMap, i: number): string {
+/** How a wave starts: at a time, after another wave, summoned by an enemy, or (unknown) by something else. */
+function WaveStart({ map, i, enemies }: { map: StageMap; i: number; enemies: Record<string, Enemy> | null | undefined }) {
   const w = map.waves[i];
   const after = map.waves.findIndex((x) => x.next === w.id);
-  const parts = [
-    w.auto ? (w.start ? `Starts at ${battleTime(w.start)}` : 'Starts with the battle') : after >= 0 ? `Starts after wave ${after + 1}` : 'Started by a trigger',
-    w.calls > 1 ? `runs ${w.calls} times` : '',
-  ];
-  return parts.filter(Boolean).join(', ');
+  const repeat = w.calls > 1 ? `, runs ${w.calls} times` : '';
+  if (w.auto) return <>{w.start ? `Starts at ${battleTime(w.start)}` : 'Starts with the battle'}{repeat}</>;
+  if (w.by?.length) {
+    return (
+      <>
+        {w.by.map(([eid, kind, when], k) => (
+          <span key={k}>{k > 0 && '; '}{kind === 'open' ? 'Opened' : 'Summoned'} by <Link to={`/enemies/${eid}`}>{enemies?.[eid]?.name ?? `#${eid}`}</Link> ({when})</span>
+        ))}
+        {after >= 0 && <span>; or after wave {after + 1}</span>}
+        {repeat}
+      </>
+    );
+  }
+  if (after >= 0) return <>Starts after wave {after + 1}{repeat}</>;
+  return <>No trigger for this wave in the game data (it may go unused){repeat}</>;
 }
 
 /** Consecutive deployments of the same enemy on the same route collapse into one row ("×5, 0:12–0:20"). */
@@ -48,7 +58,7 @@ function Waves({ map, enemies, onRoute }: { map: StageMap; enemies: Record<strin
   return (
     <div className="montd-stack">
       {map.waves.map((w, i) => (
-        <Panel key={w.id} title={`Wave ${i + 1}`} note={`${waveStart(map, i)} · ${w.d.length} enemies`}>
+        <Panel key={w.id} title={`Wave ${i + 1}`} note={<><WaveStart map={map} i={i} enemies={enemies} /> · {w.d.length} enemies</>}>
           <div className="hub-table-wrap">
             <table className="hub-table hub-table--stack">
               <thead><tr><th scope="col">Time</th><th scope="col">Enemy</th><th scope="col">Route</th><th scope="col">Notes</th></tr></thead>
