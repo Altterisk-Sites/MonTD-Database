@@ -54,7 +54,10 @@ export default function App() {
       }}
       resetKey={pathname}
       displayFont
-      footer={{ legal: 'Monster Musume TD art and data © DMM GAMES. Fan-made site, not affiliated with the game\'s publisher.' }}
+      footer={{
+        links: [{ label: 'Source', href: 'https://github.com/Altterisk-Sites/MonTD-Database' }],
+        legal: 'Monster Musume TD art and data © DMM GAMES. Fan-made site, not affiliated with the game\'s publisher.',
+      }}
     >
       <Outlet />
       <EntityPreview match={previewKey} load={loadPreview} render={renderPreview} />
